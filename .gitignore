@@ -10,3 +10,4 @@ DerivedData/
 
 # Exclude auto-generated scheme (keep ComposableArchitectureExtras.xcscheme for CI)
 .swiftpm/xcode/xcshareddata/xcschemes/swift-composable-architecture-extras.xcscheme
+/docs/

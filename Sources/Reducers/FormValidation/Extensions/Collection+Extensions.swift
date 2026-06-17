@@ -6,4 +6,10 @@ extension Collection {
     first(where: { $0.validate(value) == false })
       .map(\.errorMessage)
   }
+
+  /// Triggers the validation of all ``StateValidationRule/StateValidationRule``.
+  public func validate<State>(_ state: State) -> String? where Element == StateValidationRule<State> {
+    first(where: { $0.validate(state) == false })
+      .map(\.errorMessage)
+  }
 }

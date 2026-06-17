@@ -29,7 +29,7 @@ where State == ViewAction.State, ViewAction: BindableAction {
       return didSucceed ? .send(onFormValidatedAction) : .none
     }
 
-    if let validation = getFirstValidation(for: action) {
+    for validation in getValidations(for: action) {
       validation.validate(state: &state)
     }
 
@@ -40,10 +40,10 @@ where State == ViewAction.State, ViewAction: BindableAction {
     validations.reduce(true) { $1.validate(state: &state) && $0 }
   }
 
-  private func getFirstValidation(for action: Action) -> FieldValidation<State>? {
-    let binding = toViewAction(action).flatMap(\.binding)
+  private func getValidations(for action: Action) -> [FieldValidation<State>] {
+    let binding = toViewAction(action).flatMap(\.binding)?.keyPath
 
-    return validations.first(where: { $0.binding == binding?.keyPath })
+    return validations.filter { $0.isTriggered(by: binding) }
   }
 }
 

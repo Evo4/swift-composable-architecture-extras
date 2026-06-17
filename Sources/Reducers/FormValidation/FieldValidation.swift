@@ -1,21 +1,21 @@
 import Foundation
 
 public struct FieldValidation<State> {
-  let binding: PartialKeyPath<State>
-
+  private let triggerBindings: [PartialKeyPath<State>]
   private let _validate: (inout State) -> Bool
 
   private init<FieldType>(
-    binding: PartialKeyPath<State>,
+    triggerBindings: [PartialKeyPath<State>],
     field: KeyPath<State, FieldType>,
     errorState: WritableKeyPath<State, String?>,
-    rules: [ValidationRule<FieldType>]
+    rules: [ValidationRule<FieldType>],
+    stateRules: [StateValidationRule<State>]
   ) {
-    self.binding = binding
+    self.triggerBindings = triggerBindings
 
     self._validate = { state in
       let value = state[keyPath: field]
-      let validationError = rules.validate(value)
+      let validationError = rules.validate(value) ?? stateRules.validate(state)
 
       state[keyPath: errorState] = validationError
 
@@ -27,31 +27,47 @@ public struct FieldValidation<State> {
   public func validate(state: inout State) -> Bool {
     _validate(&state)
   }
+
+  func isTriggered(by binding: PartialKeyPath<State>?) -> Bool {
+    guard let binding else { return false }
+    return triggerBindings.contains { $0 == binding }
+  }
 }
 
 extension FieldValidation {
   public init<Value>(
     field: WritableKeyPath<State, Value>,
     errorState: WritableKeyPath<State, String?>,
-    rules: [ValidationRule<Value>]
+    rules: [ValidationRule<Value>],
+    stateRules: [StateValidationRule<State>] = [],
+    additionalTriggers: [PartialKeyPath<State>] = []
   ) {
+    let triggerBindings: [PartialKeyPath<State>] = [field] + additionalTriggers
+
     self.init(
-      binding: field,
+      triggerBindings: triggerBindings,
       field: field,
       errorState: errorState,
-      rules: rules
+      rules: rules,
+      stateRules: stateRules
     )
   }
 
   public init<Value>(
     field: WritableKeyPath<State, ValidatableField<Value>>,
-    rules: [ValidationRule<Value>]
+    rules: [ValidationRule<Value>],
+    stateRules: [StateValidationRule<State>] = [],
+    additionalTriggers: [PartialKeyPath<State>] = []
   ) {
+    let triggerBindings: [PartialKeyPath<State>] =
+      [field, field.appending(path: \.value)] + additionalTriggers
+
     self.init(
-      binding: field,
+      triggerBindings: triggerBindings,
       field: field.appending(path: \.value),
       errorState: field.appending(path: \.errorText),
-      rules: rules
+      rules: rules,
+      stateRules: stateRules
     )
   }
 }

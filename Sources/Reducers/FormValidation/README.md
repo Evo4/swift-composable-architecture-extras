@@ -161,11 +161,68 @@ FieldValidation(
 )
 ```
 
+## Cross-Field Validation
+
+Some rules depend on more than one field, for example confirming a password. Two
+capabilities cover this:
+
+- **State-level rules** (`StateValidationRule`) receive the whole form `State`
+  instead of a single field value.
+- **Additional triggers** (`additionalTriggers:`) revalidate a field when any
+  dependent field changes, not only when its own binding changes.
+
+Field-level `rules` run first; `stateRules` run only after all field rules pass,
+so a "passwords do not match" message never hides an "is empty" message.
+
+```swift
+@ObservableState
+struct State: Equatable {
+  var password = ""
+  var passwordError: String?
+  var confirmPassword = ""
+  var confirmPasswordError: String?
+}
+
+FieldValidation(
+  field: \.confirmPassword,
+  errorState: \.confirmPasswordError,
+  rules: [.nonEmpty(fieldName: "Confirm password")],
+  stateRules: [
+    StateValidationRule(error: "Passwords do not match") { state in
+      state.password == state.confirmPassword
+    }
+  ],
+  additionalTriggers: [\.password]
+)
+```
+
+With the `ValidatableField` wrapper, add both the wrapper and its value key path
+as triggers so edits routed through either binding revalidate the field:
+
+```swift
+FieldValidation(
+  field: \.confirmPassword,
+  rules: [.nonEmpty(fieldName: "Confirm password")],
+  stateRules: [
+    StateValidationRule(error: "Passwords do not match") { state in
+      state.password.value == state.confirmPassword.value
+    }
+  ],
+  additionalTriggers: [\.password, \.password.value]
+)
+```
+
+> Real-time revalidation can surface a mismatch error before the user has typed
+> in the confirmation field. If undesired, gate the state rule on a `touched`
+> flag in your form state — the library has no built-in touched/dirty tracking.
+
 ## Validation Behavior
 
-- **On binding change**: Only the changed field is validated
+- **On binding change**: the changed field is validated, plus any field that
+  lists the changed key path in `additionalTriggers`
 - **On submit**: All fields are validated
-- **Multiple rules**: First failing rule's error is shown
+- **Multiple rules**: First failing field rule wins; state rules are checked only
+  when all field rules pass
 
 ## Full Example
 
